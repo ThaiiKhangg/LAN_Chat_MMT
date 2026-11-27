@@ -1,0 +1,156 @@
+"""Cửa sổ đăng nhập gọn đẹp cho LAN Chat (tự động điền cổng TCP trống)."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import messagebox
+
+import customtkinter as ctk
+
+from config import APP_NAME, TCP_PORT_END, TCP_PORT_START
+from core.protocol import sanitize_name
+from network.net_utils import find_free_tcp_port, get_local_ip
+
+
+class LoginWindow:
+    """Hiển thị hộp thoại nhập Tên hiển thị và Cổng TCP trước khi vào ứng dụng chính."""
+
+    def __init__(self) -> None:
+        self.result: tuple[str, int] | None = None
+
+        ctk.set_appearance_mode("light")
+        ctk.set_default_color_theme("blue")
+
+        self.root = ctk.CTk()
+        self.root.title(APP_NAME)
+        self.root.resizable(False, False)
+
+        width, height = 430, 390
+        screen_w = self.root.winfo_screenwidth()
+        screen_h = self.root.winfo_screenheight()
+        pos_x = max(0, (screen_w - width) // 2)
+        pos_y = max(0, (screen_h - height) // 2)
+        self.root.geometry(f"{width}x{height}+{pos_x}+{pos_y}")
+
+        self.root.protocol("WM_DELETE_WINDOW", self._on_cancel)
+
+        try:
+            default_port = str(find_free_tcp_port(TCP_PORT_START, TCP_PORT_END))
+        except RuntimeError:
+            default_port = str(TCP_PORT_START)
+        local_ip = get_local_ip()
+
+        container = ctk.CTkFrame(self.root, corner_radius=16, fg_color=("white", "#1E293B"))
+        container.pack(fill="both", expand=True, padx=20, pady=20)
+
+        # Logo & Tiêu đề
+        title_lbl = ctk.CTkLabel(
+            container,
+            text=f"💬 {APP_NAME}",
+            font=ctk.CTkFont(family="Segoe UI", size=24, weight="bold"),
+            text_color=("#0068FF", "#38BDF8"),
+        )
+        title_lbl.pack(pady=(22, 4))
+
+        subtitle_lbl = ctk.CTkLabel(
+            container,
+            text=f"Chat & Chia sẻ tệp P2P trên LAN  •  IP: {local_ip}",
+            font=ctk.CTkFont(family="Segoe UI", size=12),
+            text_color=("#64748B", "#94A3B8"),
+        )
+        subtitle_lbl.pack(pady=(0, 18))
+
+        # Ô nhập Tên hiển thị
+        name_lbl = ctk.CTkLabel(
+            container,
+            text="Tên hiển thị",
+            font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
+            anchor="w",
+        )
+        name_lbl.pack(fill="x", padx=24, pady=(0, 4))
+
+        self.name_entry = ctk.CTkEntry(
+            container,
+            placeholder_text="Ví dụ: Quân, Minh, Lan...",
+            height=38,
+            corner_radius=10,
+            font=ctk.CTkFont(family="Segoe UI", size=13),
+        )
+        self.name_entry.pack(fill="x", padx=24, pady=(0, 14))
+        self.name_entry.bind("<Return>", lambda _e: self._on_submit())
+
+        # Ô nhập Cổng TCP
+        port_lbl = ctk.CTkLabel(
+            container,
+            text=f"Cổng TCP lắng nghe (tự dò trống {TCP_PORT_START}-{TCP_PORT_END})",
+            font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
+            anchor="w",
+        )
+        port_lbl.pack(fill="x", padx=24, pady=(0, 4))
+
+        self.port_entry = ctk.CTkEntry(
+            container,
+            height=38,
+            corner_radius=10,
+            font=ctk.CTkFont(family="Segoe UI", size=13),
+        )
+        self.port_entry.insert(0, default_port)
+        self.port_entry.pack(fill="x", padx=24, pady=(0, 20))
+        self.port_entry.bind("<Return>", lambda _e: self._on_submit())
+
+        # Nút vào ứng dụng
+        enter_btn = ctk.CTkButton(
+            container,
+            text=f"Vào {APP_NAME}",
+            height=42,
+            corner_radius=10,
+            fg_color="#0068FF",
+            hover_color="#0052CC",
+            font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
+            command=self._on_submit,
+        )
+        enter_btn.pack(fill="x", padx=24, pady=(0, 18))
+
+        self.root.after(100, self.name_entry.focus_set)
+
+    def _on_submit(self) -> None:
+        raw_name = self.name_entry.get().strip()
+        raw_port = self.port_entry.get().strip()
+
+        try:
+            clean_name = sanitize_name(raw_name)
+        except ValueError:
+            messagebox.showwarning(
+                APP_NAME,
+                "Vui lòng nhập Tên hiển thị hợp lệ (không để trống).",
+                parent=self.root,
+            )
+            self.name_entry.focus_set()
+            return
+
+        try:
+            port_num = int(raw_port)
+            if not (1 <= port_num <= 65535):
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning(
+                APP_NAME,
+                "Cổng TCP phải là số nguyên từ 1 đến 65535.",
+                parent=self.root,
+            )
+            self.port_entry.focus_set()
+            return
+
+        self.result = (clean_name, port_num)
+        self.root.quit()
+        self.root.destroy()
+
+    def _on_cancel(self) -> None:
+        self.result = None
+        self.root.quit()
+        self.root.destroy()
+
+    def run(self) -> tuple[str, int] | None:
+        """Chạy vòng lặp cửa sổ đăng nhập và trả về (name, port) hoặc None."""
+        self.root.mainloop()
+        return self.result
