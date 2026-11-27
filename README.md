@@ -64,6 +64,7 @@ Sau ~3 giây, `Quan` và `Minh` sẽ tự động nhìn thấy nhau ở cột tr
 3. Đảm bảo các máy kết nối cùng mạng Wi-Fi (nếu dùng Wi-Fi công cộng/quán cà phê có bật *AP Isolation / Client Isolation* chặn gói broadcast giữa các máy, hãy thử dùng Hotspot điện thoại hoặc Router LAN nội bộ).
 4. Không cần nhập thủ công IP hay `--broadcast`: phần mềm tự động dò Subnet Broadcast của Wi-Fi.
 
+---
 
 ## 4. Hướng dẫn bắt gói tin bằng Wireshark
 
