@@ -35,6 +35,8 @@ python -m pip install -r requirements.txt
 
 ## 3. Hướng dẫn chạy thử nghiệm
 
+Thêm cờ -B sau python để không tạo các thư mục cache.
+
 ### A. Chạy nhiều cửa sổ trên cùng 1 máy (Localhost Test)
 
 Mở 2 hoặc nhiều cửa sổ Terminal khác nhau trong thư mục `LAN_Chat/`:
@@ -62,20 +64,8 @@ Sau ~3 giây, `Quan` và `Minh` sẽ tự động nhìn thấy nhau ở cột tr
 3. Đảm bảo các máy kết nối cùng mạng Wi-Fi (nếu dùng Wi-Fi công cộng/quán cà phê có bật *AP Isolation / Client Isolation* chặn gói broadcast giữa các máy, hãy thử dùng Hotspot điện thoại hoặc Router LAN nội bộ).
 4. Không cần nhập thủ công IP hay `--broadcast`: phần mềm tự động dò Subnet Broadcast của Wi-Fi.
 
----
 
-## 4. Kiểm thử tự động
-
-Chạy kiểm tra cú pháp và bộ unit/integration test tại thư mục `LAN_Chat/`:
-
-```bash
-python -m py_compile lanchat.py config.py core/*.py network/*.py ui/*.py tests/*.py
-python -m tests.test_core
-```
-
----
-
-## 5. Hướng dẫn bắt gói tin bằng Wireshark
+## 4. Hướng dẫn bắt gói tin bằng Wireshark
 
 1. Mở **Wireshark**, chọn card mạng **Wi-Fi** (hoặc **Adapter for loopback traffic capture** nếu test trên 1 máy).
 2. Nhập bộ lọc hiển thị (Display Filter):
