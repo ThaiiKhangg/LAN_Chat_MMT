@@ -37,6 +37,10 @@ python -m pip install -r requirements.txt
 
 Thêm cờ -B sau python để không tạo các thư mục cache.
 
+ ```bash
+  python -B lanchat.py
+  ```
+
 ### A. Chạy nhiều cửa sổ trên cùng 1 máy (Localhost Test)
 
 Mở 2 hoặc nhiều cửa sổ Terminal khác nhau trong thư mục `LAN_Chat/`:
