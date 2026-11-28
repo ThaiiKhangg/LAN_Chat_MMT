@@ -1,1 +1,1 @@
-"""Gói core chứa đặc tả giao thức truyền thông và trạng thái dùng chung."""
+# goi core chua logic giao thuc va quan ly trang thai

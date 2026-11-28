@@ -1,4 +1,4 @@
-"""Cửa sổ chính LAN Chat phong cách Zalo PC + mục Terminal / Tài liệu tích hợp."""
+# giao dien chinh cua app phong cach zalo pc, co tab terminal va khung chat p2p
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from network.file_transfer import format_file_size
 from network.net_utils import allow_windows_firewall
 from network.tcp_manager import TCPManager
 
-# Bảng màu phong cách Zalo PC (hỗ trợ cả Light & Dark mode của CustomTkinter)
+# bang mau giao dien phong cach zalo pc (ho tro ca che do sang va toi cua customtkinter)
 COLOR_ZALO_BLUE = "#0068FF"
 COLOR_ZALO_BLUE_HOVER = "#0052CC"
 COLOR_ONLINE = "#22C55E"
@@ -35,7 +35,7 @@ COLOR_UNREAD = "#EF4444"
 
 
 def _open_folder_in_explorer(folder_path: str) -> None:
-    """Mở thư mục downloads/ trong trình quản lý tệp của hệ điều hành."""
+    # mo thu muc downloads tren file explorer cua windows or mac or linux
     os.makedirs(folder_path, exist_ok=True)
     try:
         if sys.platform == "win32":
@@ -49,7 +49,8 @@ def _open_folder_in_explorer(folder_path: str) -> None:
 
 
 class MainWindow:
-    """Giao diện chính LAN Chat; chỉ cập nhật widget trên luồng chính thông qua gui_queue."""
+    # class giao dien chinh; nguyen tac bat di bat dich la luong mang k dc dong vao widget tk
+    # tat ca du lieu deu phai day qua gui_queue roi luong chinh rut ra ve
 
     def __init__(self, state: SharedState, tcp_manager: TCPManager) -> None:
         self.state = state
@@ -58,7 +59,7 @@ class MainWindow:
         self._is_dark_mode = False
         self._suppress_switch_callback = False
 
-        # Lưu tham chiếu widget thẻ tệp đang hiển thị theo transfer_id
+        # luu tham chieu den widget the file dang hien thi theo transfer_id de cap nhat % tien do
         self._file_card_widgets: dict[str, dict[str, Any]] = {}
         self._rendered_item_ids: set[str] = set()
         self._rendered_chat_peer: str | None = None
@@ -72,20 +73,23 @@ class MainWindow:
         self.root.minsize(840, 560)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
+        # dung layout giao dien: thanh header tren cung, sidebar ben trai va workspace ben phai
         self._build_top_header()
         self._build_body_layout()
         self._refresh_peer_list()
         self._show_terminal_view()
 
-        # In banner chào mừng; các log khởi động trong gui_queue sẽ được rút tự động
+        # in banner huong dan len man hinh terminal
         self._print_terminal_banner()
+        # bat dau vong lap cu 50ms rut su kien tu gui_queue ra xu ly 1 lan
         self.root.after(GUI_POLL_INTERVAL_MS, self._poll_gui_queue)
 
-    # =====================================================================
-    # Xây dựng bố cục giao diện (Top Header + Sidebar + Workspace)
-    # =====================================================================
+    # --------------------------------------------------
+    # xay dung bo cuc giao dien (top header, sidebar, workspace)
+    # --------------------------------------------------
 
     def _build_top_header(self) -> None:
+        # thanh header tren cung chua logo, ten ng dung, ip:port, nut firewall va doi theme
         header = ctk.CTkFrame(
             self.root,
             height=56,
@@ -108,6 +112,7 @@ class MainWindow:
         )
         logo_lbl.pack(side="left")
 
+        # thong tin ten ng dung va dia chi ip:port dang mo lang nghe
         info_text = f"   |   {self.state.my_name} ({self.state.my_ip}:{self.state.my_port})"
         self.user_info_lbl = ctk.CTkLabel(
             left_box,
@@ -120,6 +125,7 @@ class MainWindow:
         right_box = ctk.CTkFrame(header, fg_color="transparent")
         right_box.pack(side="right", padx=14, pady=8)
 
+        # nut mo quyen firewall tren windows neu bi chan mang
         if sys.platform == "win32":
             self.firewall_btn = ctk.CTkButton(
                 right_box,
@@ -136,6 +142,7 @@ class MainWindow:
             )
             self.firewall_btn.pack(side="left", padx=(0, 8))
 
+        # nut chuyen qua lai giua giao dien sang va toi
         self.theme_btn = ctk.CTkButton(
             right_box,
             text="🌙 Tối",
@@ -154,7 +161,9 @@ class MainWindow:
         body = ctk.CTkFrame(self.root, corner_radius=0, fg_color=("#F1F5F9", "#0B1120"))
         body.pack(fill="both", expand=True)
 
-        # ----- Cột trái: Sidebar (~275px) -----
+        # --------------------------------------------------
+        # cot trai: sidebar rong khoang 275px chua danh sach online
+        # --------------------------------------------------
         self.sidebar = ctk.CTkFrame(
             body,
             width=275,
@@ -166,7 +175,7 @@ class MainWindow:
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
 
-        # Khu vực trạng thái cá nhân (Switch Online <-> Away)
+        # hop chon trang thai online or away
         status_card = ctk.CTkFrame(
             self.sidebar,
             corner_radius=12,
@@ -179,6 +188,7 @@ class MainWindow:
         status_row = ctk.CTkFrame(status_card, fg_color="transparent")
         status_row.pack(fill="x", padx=12, pady=10)
 
+        # cham tron mau xanh/vang bieu thi trang thai
         self.my_status_dot = ctk.CTkLabel(
             status_row,
             text="●",
@@ -194,6 +204,7 @@ class MainWindow:
         )
         self.my_status_label.pack(side="left")
 
+        # cong tac gat online <-> away
         self.status_switch = ctk.CTkSwitch(
             status_row,
             text="",
@@ -207,7 +218,7 @@ class MainWindow:
         self.status_switch.select()
         self.status_switch.pack(side="right")
 
-        # Mục ghim cố định trên cùng: Terminal / Tài liệu
+        # nut ghim cố định de mo tab terminal
         self.terminal_pin_btn = ctk.CTkButton(
             self.sidebar,
             text="Terminal",
@@ -224,7 +235,7 @@ class MainWindow:
         )
         self.terminal_pin_btn.pack(fill="x", padx=12, pady=(0, 12))
 
-        # Tiêu đề danh sách đang hoạt động
+        # tieu de danh sach ng dung dang online
         self.active_count_lbl = ctk.CTkLabel(
             self.sidebar,
             text="ĐANG HOẠT ĐỘNG (0)",
@@ -234,7 +245,7 @@ class MainWindow:
         )
         self.active_count_lbl.pack(fill="x", padx=16, pady=(0, 6))
 
-        # Danh sách cuộn peer online
+        # danh sach cuon chua cac peer tim thay
         self.peer_scroll = ctk.CTkScrollableFrame(
             self.sidebar,
             corner_radius=0,
@@ -242,7 +253,9 @@ class MainWindow:
         )
         self.peer_scroll.pack(fill="both", expand=True, padx=6, pady=(0, 8))
 
-        # ----- Khu vực chính bên phải (Main Workspace) -----
+        # --------------------------------------------------
+        # khu vuc chinh ben phai (workspace) chua terminal hoac khung chat
+        # --------------------------------------------------
         self.workspace = ctk.CTkFrame(body, corner_radius=0, fg_color="transparent")
         self.workspace.pack(side="right", fill="both", expand=True)
 
@@ -250,13 +263,14 @@ class MainWindow:
         self._build_chat_workspace()
 
     def _build_terminal_workspace(self) -> None:
+        # khung man hinh terminal
         self.terminal_frame = ctk.CTkFrame(
             self.workspace,
             corner_radius=0,
             fg_color=("#F8FAFC", "#0B1120"),
         )
 
-        # Thanh tiêu đề Terminal
+        # thanh tieu de cua terminal
         term_header = ctk.CTkFrame(
             self.terminal_frame,
             height=54,
@@ -274,6 +288,7 @@ class MainWindow:
             font=ctk.CTkFont(family="Segoe UI", size=15, weight="bold"),
         ).pack(side="left", padx=16)
 
+        # hien thi ng dang dc chon de chat qua terminal
         self.term_partner_lbl = ctk.CTkLabel(
             term_header,
             text="Bạn chat: Chưa chọn (/chat <tên | số>)",
@@ -282,7 +297,7 @@ class MainWindow:
         )
         self.term_partner_lbl.pack(side="right", padx=16)
 
-        # Khung log console nền tối dịu mắt
+        # o textbox nen toi kieu console de in log va lenh
         self.terminal_textbox = ctk.CTkTextbox(
             self.terminal_frame,
             corner_radius=12,
@@ -293,9 +308,10 @@ class MainWindow:
             activate_scrollbars=True,
         )
         self.terminal_textbox.pack(fill="both", expand=True, padx=14, pady=(12, 10))
+        # k cho ng dung go thang vao o log
         self.terminal_textbox.configure(state="disabled")
 
-        # Thanh nhập lệnh bên dưới Terminal
+        # thanh nhap lenh o duoi cung terminal
         term_input_bar = ctk.CTkFrame(
             self.terminal_frame,
             height=56,
@@ -331,13 +347,14 @@ class MainWindow:
         term_send_btn.pack(side="right", padx=(0, 10), pady=8)
 
     def _build_chat_workspace(self) -> None:
+        # khung man hinh chat truc tiep kieu zalo
         self.chat_frame = ctk.CTkFrame(
             self.workspace,
             corner_radius=0,
             fg_color=("#EEF2F7", "#0B1120"),
         )
 
-        # Thanh tiêu đề phòng chat
+        # header phia tren khung chat gom cham trang thai, ten peer, ip:port va nut thoat
         chat_header = ctk.CTkFrame(
             self.chat_frame,
             height=54,
@@ -375,6 +392,7 @@ class MainWindow:
         )
         self.chat_sub_lbl.pack(side="left", padx=(10, 0))
 
+        # nut thoat chat de gui BYE va ngat ket noi
         self.leave_chat_btn = ctk.CTkButton(
             chat_header,
             text="Thoát",
@@ -389,7 +407,7 @@ class MainWindow:
         )
         self.leave_chat_btn.pack(side="right", padx=14)
 
-        # Khung nội dung tin nhắn cuộn
+        # vung cuon chua cac tin nhan chat
         self.chat_scroll = ctk.CTkScrollableFrame(
             self.chat_frame,
             corner_radius=0,
@@ -397,7 +415,7 @@ class MainWindow:
         )
         self.chat_scroll.pack(fill="both", expand=True, padx=12, pady=(8, 6))
 
-        # Thanh nhập tin nhắn + nút đính kèm tệp
+        # thanh nhap tin nhan o duoi cung
         input_bar = ctk.CTkFrame(
             self.chat_frame,
             height=58,
@@ -409,6 +427,7 @@ class MainWindow:
         input_bar.pack(fill="x", padx=14, pady=(0, 14))
         input_bar.pack_propagate(False)
 
+        # nut chon file gui
         attach_btn = ctk.CTkButton(
             input_bar,
             text="📎",
@@ -433,6 +452,7 @@ class MainWindow:
         self.chat_entry.pack(side="left", fill="both", expand=True, padx=6, pady=8)
         self.chat_entry.bind("<Return>", lambda _e: self._on_send_chat_message())
 
+        # nut gui tin nhan
         send_btn = ctk.CTkButton(
             input_bar,
             text="Gửi",
@@ -446,11 +466,12 @@ class MainWindow:
         )
         send_btn.pack(side="right", padx=(6, 10), pady=8)
 
-    # =====================================================================
-    # Chuyển đổi màn hình & Cập nhật Sidebar
-    # =====================================================================
+    # --------------------------------------------------
+    # chuyen doi qua lai giua cac man hinh va cap nhat sidebar
+    # --------------------------------------------------
 
     def _show_terminal_view(self) -> None:
+        # an man hinh chat va hien thi man hinh terminal
         self.state.set_current_view("terminal")
         self._rendered_chat_peer = None
         self.chat_frame.pack_forget()
@@ -464,8 +485,11 @@ class MainWindow:
         self.term_entry.focus_set()
 
     def _show_chat_view(self, peer_name: str, connect_tcp: bool = True) -> None:
+        # an terminal va bat man hinh chat voi peer_name
         self.state.set_current_view(peer_name)
+        # xoa so tin nhan chua doc
         self.state.clear_unread(peer_name)
+        # neu can ket noi tcp thi day vao hang doi ket noi
         if connect_tcp:
             self.tcp_manager.enqueue_connect(peer_name)
 
@@ -477,6 +501,7 @@ class MainWindow:
         )
 
         self._update_chat_header(peer_name)
+        # ve lai toan bo tin nhan cu cua ng nay
         self._render_full_chat_history(peer_name)
         self._refresh_peer_list()
         self._update_terminal_partner_label()
@@ -484,6 +509,7 @@ class MainWindow:
         self.chat_entry.focus_set()
 
     def _update_chat_header(self, peer_name: str) -> None:
+        # cap nhat thong tin peer len thanh tieu de chat
         peer = self.state.get_peer(peer_name)
         self.chat_title_lbl.configure(text=peer_name)
         if peer is None:
@@ -497,6 +523,7 @@ class MainWindow:
             self.chat_sub_lbl.configure(text=f"{peer.ip}:{peer.port}  •  Away")
 
     def _update_terminal_partner_label(self) -> None:
+        # cap nhat nhan hien thi nguoi dang chat len goc phai cua terminal
         active = self.state.get_active_peer()
         if not active:
             self.term_partner_lbl.configure(
@@ -512,12 +539,14 @@ class MainWindow:
             )
 
     def _refresh_peer_list(self) -> None:
+        # ve lai danh sach peer tren thanh sidebar
         for child in self.peer_scroll.winfo_children():
             child.destroy()
 
         peers = self.state.get_peers()
         self.active_count_lbl.configure(text=f"ĐANG HOẠT ĐỘNG ({len(peers)})")
 
+        # neu chua co ai thi hien dong thong bao dang do
         if not peers:
             empty_lbl = ctk.CTkLabel(
                 self.peer_scroll,
@@ -532,12 +561,14 @@ class MainWindow:
         current_view = self.state.get_current_view()
         active_peer = self.state.get_active_peer()
 
+        # tao tung dong cho tung peer trong danh sach
         for peer in peers:
             self._create_peer_row(peer, current_view, active_peer)
 
     def _create_peer_row(
         self, peer: PeerInfo, current_view: str, active_peer: str | None
     ) -> None:
+        # tao 1 the peer o sidebar gom ten, ip, port, cham status va so tin chua doc
         is_selected = current_view == peer.name or (
             current_view == "terminal" and active_peer == peer.name
         )
@@ -586,6 +617,7 @@ class MainWindow:
         )
         sub_lbl.pack(fill="x")
 
+        # neu co tin nhan chua doc thi ve badge mau do hien so tin
         unread = self.state.get_unread_count(peer.name)
         widgets_to_bind: list[Any] = [row, dot_lbl, text_box, name_lbl, sub_lbl]
 
@@ -602,9 +634,11 @@ class MainWindow:
             badge.pack(side="right", padx=(4, 10))
             widgets_to_bind.append(badge)
 
+        # click vao the nay thi mo man hinh chat voi peer do
         def on_click(_event: Any, target_name: str = peer.name) -> None:
             self._show_chat_view(target_name, connect_tcp=True)
 
+        # hieu ung hover chuot doi mau nen cho dep
         def on_enter(_event: Any) -> None:
             if not is_selected:
                 row.configure(fg_color=hover_bg)
@@ -618,11 +652,12 @@ class MainWindow:
             w.bind("<Enter>", on_enter)
             w.bind("<Leave>", on_leave)
 
-    # =====================================================================
-    # Hiển thị bong bóng chat & Thẻ tệp (File Card)
-    # =====================================================================
+    # --------------------------------------------------
+    # render bong bong chat va the file
+    # --------------------------------------------------
 
     def _render_full_chat_history(self, peer_name: str) -> None:
+        # xoa sach khung chat roi ve lai toan bo tin nhan cua peer_name
         for child in self.chat_scroll.winfo_children():
             child.destroy()
         self._file_card_widgets.clear()
@@ -645,13 +680,15 @@ class MainWindow:
         self._scroll_chat_to_bottom()
 
     def _append_chat_item_widget(self, item: dict[str, Any]) -> None:
+        # them 1 bong bong tin nhan or the file vao khung chat
         item_id = str(item.get("item_id", ""))
+        # kiem tra tranh bi ve trung 2 lan cung mot tin nhan
         if item_id and item_id in self._rendered_item_ids:
             return
         if item_id:
             self._rendered_item_ids.add(item_id)
 
-        # Xóa dòng gợi ý rỗng nếu đây là phần tử đầu tiên
+        # neu dang co dong chu 'Bat dau tro chuyen...' thi xoa di
         children = self.chat_scroll.winfo_children()
         if len(children) == 1 and isinstance(children[0], ctk.CTkLabel):
             txt = str(children[0].cget("text"))
@@ -659,6 +696,7 @@ class MainWindow:
                 children[0].destroy()
 
         kind = item.get("kind", "text")
+        # tin nhan he thong thi can giua, chu xam
         if kind == "system":
             sys_lbl = ctk.CTkLabel(
                 self.chat_scroll,
@@ -674,11 +712,12 @@ class MainWindow:
             sys_lbl.pack(pady=6)
             return
 
+        # neu la file thi ve the file kem progress bar
         if kind == "file":
             self._create_file_card_widget(item)
             return
 
-        # Tin nhắn văn bản dạng bong bóng chat
+        # tin nhan van ban: minh gui thi bong bong xanh can phai, ng khac gui thi mau trang/xam can trai
         is_me = bool(item.get("is_me"))
         row = ctk.CTkFrame(self.chat_scroll, fg_color="transparent")
         row.pack(fill="x", padx=6, pady=4)
@@ -717,6 +756,7 @@ class MainWindow:
         time_lbl.pack(padx=12, pady=(0, 6), anchor="e" if is_me else "w")
 
     def _create_file_card_widget(self, item: dict[str, Any]) -> None:
+        # ve the file gom ten file, dung luong, thanh tien trinh chay va nut mo thu muc
         transfer_id = str(item.get("transfer_id") or item.get("item_id"))
         is_me = bool(item.get("is_me"))
         filename = str(item.get("filename", "file"))
@@ -741,6 +781,7 @@ class MainWindow:
         top_line = ctk.CTkFrame(card, fg_color="transparent")
         top_line.pack(fill="x", padx=12, pady=(10, 6))
 
+        # icon to giay
         ctk.CTkLabel(
             top_line,
             text="📄",
@@ -773,6 +814,7 @@ class MainWindow:
             anchor="w",
         ).pack(fill="x")
 
+        # thanh progress bar bieu thi %
         bar = ctk.CTkProgressBar(
             card,
             width=300,
@@ -804,6 +846,7 @@ class MainWindow:
         )
         pct_lbl.pack(side="left")
 
+        # nut mo thu muc downloads khi nhan file xong
         open_btn = ctk.CTkButton(
             bottom_line,
             text="📂 Mở downloads",
@@ -819,6 +862,7 @@ class MainWindow:
         if not is_me and status == "done":
             open_btn.pack(side="right")
 
+        # luu lai cac widget de khi co event update thi sua truc tiep k can ve lai the
         self._file_card_widgets[transfer_id] = {
             "bar": bar,
             "pct_lbl": pct_lbl,
@@ -827,6 +871,7 @@ class MainWindow:
         }
 
     def _scroll_chat_to_bottom(self) -> None:
+        # tu dong cuon khung chat xuong duoi cung
         def _do_scroll() -> None:
             try:
                 self.chat_scroll._parent_canvas.yview_moveto(1.0)
@@ -835,11 +880,12 @@ class MainWindow:
 
         self.root.after(25, _do_scroll)
 
-    # =====================================================================
-    # Xử lý tương tác người dùng (GUI + Lệnh Terminal /...)
-    # =====================================================================
+    # --------------------------------------------------
+    # xu ly su kien ng dung bam nut, go lenh
+    # --------------------------------------------------
 
     def _on_status_switch(self) -> None:
+        # khi gat cong tac online / away
         if self._suppress_switch_callback:
             return
         new_status = STATUS_ONLINE if self.status_switch.get() == 1 else STATUS_AWAY
@@ -847,6 +893,7 @@ class MainWindow:
         self.state.set_my_status(new_status, notify_ui=False)
 
     def _apply_status_visuals(self, status: str) -> None:
+        # cap nhat mau sac cua dot va nhan trang thai
         self._suppress_switch_callback = True
         try:
             if status == STATUS_ONLINE:
@@ -861,6 +908,7 @@ class MainWindow:
             self._suppress_switch_callback = False
 
     def _toggle_theme(self) -> None:
+        # doi qua lai giua dark mode va light mode
         self._is_dark_mode = not self._is_dark_mode
         if self._is_dark_mode:
             ctk.set_appearance_mode("dark")
@@ -870,6 +918,7 @@ class MainWindow:
             self.theme_btn.configure(text="🌙 Tối")
 
     def _on_allow_firewall(self) -> None:
+        # ng dung bam nut mo firewall
         ok, msg = allow_windows_firewall()
         self.state.log(f"[*] Firewall: {msg}")
         if ok:
@@ -878,6 +927,7 @@ class MainWindow:
             messagebox.showwarning(APP_NAME, msg, parent=self.root)
 
     def _on_send_chat_message(self) -> None:
+        # gui tin nhan khi ng dung an enter or bam nut Gui
         peer_name = self.state.get_current_view()
         if peer_name == "terminal":
             return
@@ -885,9 +935,11 @@ class MainWindow:
         if not text:
             return
         self.chat_entry.delete(0, "end")
+        # day vao hang doi tcp_manager de gui bat dong bo
         self.tcp_manager.enqueue_send_text(peer_name, text)
 
     def _on_attach_file(self) -> None:
+        # mo hop thoai chon file tren may de gui
         peer_name = self.state.get_current_view()
         if peer_name == "terminal":
             return
@@ -902,22 +954,25 @@ class MainWindow:
             messagebox.showerror(APP_NAME, err, parent=self.root)
 
     def _on_leave_current_chat(self) -> None:
+        # thoat khoi cuoc chat hien tai, gui BYE va quay ve man hinh terminal
         peer_name = self.state.get_current_view()
         if peer_name != "terminal":
             self.tcp_manager.enqueue_leave(peer_name)
         self._show_terminal_view()
 
-    # ---------------------------------------------------------------------
-    # Terminal / Tài liệu: In log & Thực thi 7 lệnh chuẩn
-    # ---------------------------------------------------------------------
+    # --------------------------------------------------
+    # tab terminal: in log va xu ly 7 lenh /
+    # --------------------------------------------------
 
     def _append_terminal_line(self, line: str) -> None:
+        # in 1 dong vao o textbox terminal
         self.terminal_textbox.configure(state="normal")
         self.terminal_textbox.insert("end", line + "\n")
         self.terminal_textbox.see("end")
         self.terminal_textbox.configure(state="disabled")
 
     def _print_terminal_banner(self) -> None:
+        # in banner gioi thieu khi moi mo app
         self._append_terminal_line("=" * 90)
         self._append_terminal_line(
             f"  {APP_NAME} Terminal  |  User: {self.state.my_name} ({self.state.my_ip}:{self.state.my_port})"
@@ -929,6 +984,7 @@ class MainWindow:
         self._append_terminal_line("=" * 90)
 
     def _print_help(self) -> None:
+        # in bang tro giup huong dan cac lenh
         lines = [
             "--- HƯỚNG DẪN ---------------------------------------------------------",
             "  /list                    : Liệt kê người dùng đang online có đánh số",
@@ -945,12 +1001,14 @@ class MainWindow:
             self._append_terminal_line(ln)
 
     def _on_terminal_submit(self) -> None:
+        # xu ly khi ng dung go lenh vao o terminal roi bam enter
         raw = self.term_entry.get().strip()
         if not raw:
             return
         self.term_entry.delete(0, "end")
         self._append_terminal_line(f"> {raw}")
 
+        # neu k bat dau bang dau / thi mac dinh la gui tin nhan toi ng dang dc chon
         if not raw.startswith("/"):
             active = self.state.get_active_peer()
             if not active:
@@ -962,10 +1020,12 @@ class MainWindow:
             self._append_terminal_line(f"[Me -> {active}] {raw}")
             return
 
+        # tach phan ten lenh va tham so
         parts = raw.split(maxsplit=1)
         cmd = parts[0].lower()
         arg = parts[1].strip() if len(parts) > 1 else ""
 
+        # lenh /list: liet ke cac peer online
         if cmd == "/list":
             peers = self.state.get_peers()
             if not peers:
@@ -977,6 +1037,7 @@ class MainWindow:
                     )
             return
 
+        # lenh /chat: chon ng chat theo ten or so thu tu
         if cmd == "/chat":
             if not arg:
                 self._append_terminal_line("[!] Cú pháp: /chat <name or number>")
@@ -998,6 +1059,7 @@ class MainWindow:
             )
             return
 
+        # lenh /send: gui file qua terminal
         if cmd == "/send":
             active = self.state.get_active_peer()
             if not active:
@@ -1013,6 +1075,7 @@ class MainWindow:
                 self._append_terminal_line(f"[!] {info}")
             return
 
+        # lenh /leave: thoat chat voi peer hien tai
         if cmd == "/leave":
             active = self.state.get_active_peer()
             if not active:
@@ -1024,6 +1087,7 @@ class MainWindow:
             self._refresh_peer_list()
             return
 
+        # lenh /status: doi status online or away
         if cmd == "/status":
             target_status = arg.lower()
             if target_status not in (STATUS_ONLINE, STATUS_AWAY):
@@ -1032,10 +1096,12 @@ class MainWindow:
             self.state.set_my_status(target_status, notify_ui=True)
             return
 
+        # lenh /help
         if cmd == "/help":
             self._print_help()
             return
 
+        # lenh /quit: tat app
         if cmd == "/quit":
             self._on_close()
             return
@@ -1044,11 +1110,12 @@ class MainWindow:
             f"[!] Lệnh không hợp lệ: '{cmd}'. Gõ /help để xem hướng dẫn."
         )
 
-    # =====================================================================
-    # Vòng rút sự kiện gui_queue trên luồng chính (after 50ms)
-    # =====================================================================
+    # --------------------------------------------------
+    # vong rut su kien gui_queue tren luong chinh (after 50ms)
+    # --------------------------------------------------
 
     def _poll_gui_queue(self) -> None:
+        # cu moi 50ms luong tk se goi ham nay de rut toi da 60 su kien tu queue ra ve len man hinh
         if self._is_closing:
             return
 
@@ -1065,6 +1132,7 @@ class MainWindow:
             self.root.after(GUI_POLL_INTERVAL_MS, self._poll_gui_queue)
 
     def _handle_gui_event(self, event_type: str, payload: Any) -> None:
+        # phan loai su kien de goi ham xu ly tuong ung
         if event_type == "LOG":
             self._append_terminal_line(str(payload))
             return
@@ -1092,6 +1160,7 @@ class MainWindow:
         if event_type == "CHAT_MSG":
             peer = payload["peer"]
             item = payload["item"]
+            # neu dang mo dung tab chat cua peer nay thi ve tin nhan len
             if self.state.get_current_view() == peer:
                 self._append_chat_item_widget(item)
                 self._scroll_chat_to_bottom()
@@ -1141,10 +1210,12 @@ class MainWindow:
             return
 
     def _on_close(self) -> None:
+        # xu ly khi ng dung tat cua so app
         if self._is_closing:
             return
         self._is_closing = True
         try:
+            # dung server tcp va ngat toan bo socket
             self.tcp_manager.stop()
         except Exception:
             pass
@@ -1155,5 +1226,5 @@ class MainWindow:
             pass
 
     def run(self) -> None:
-        """Khởi chạy vòng lặp sự kiện GUI chính."""
+        # bat dau vong lap xu ly giao dien tk
         self.root.mainloop()
