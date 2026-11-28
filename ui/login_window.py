@@ -85,8 +85,21 @@ class LoginWindow:
             corner_radius=10,
             font=ctk.CTkFont(family="Segoe UI", size=13),
         )
-        self.name_entry.pack(fill="x", padx=24, pady=(0, 14))
+        self.name_entry.pack(fill="x", padx=24, pady=(0, 2))
         self.name_entry.bind("<Return>", lambda _e: self._on_submit())
+        self.name_entry.bind("<KeyRelease>", lambda _e: self._update_name_warning())
+        self._default_name_border = self.name_entry.cget("border_color")
+        self._default_name_text_color = self.name_entry.cget("text_color")
+
+        self.name_warn_lbl = ctk.CTkLabel(
+            container,
+            text="",
+            height=16,
+            font=ctk.CTkFont(family="Segoe UI", size=11),
+            text_color="#EF4444",
+            anchor="w",
+        )
+        self.name_warn_lbl.pack(fill="x", padx=26, pady=(0, 6))
 
         # Ô nhập Cổng TCP
         port_lbl = ctk.CTkLabel(
@@ -128,6 +141,7 @@ class LoginWindow:
             daemon=True,
         )
         self._sniffer.start()
+        self._refresh_job = self.root.after(1000, self._periodic_name_check)
 
     def _udp_sniff_worker(self) -> None:
         """Lắng nghe ngầm gói UDP HELLO trong suốt thời gian mở cửa sổ đăng nhập."""
@@ -196,9 +210,51 @@ class LoginWindow:
                     return existing
         return None
 
+    def _update_name_warning(self) -> str | None:
+        """Tô đỏ ô tên và hiện dòng cảnh báo inline nếu tên đang nhập trùng trên mạng."""
+        raw_name = self.name_entry.get().strip()
+        existing_name: str | None = None
+        clean_name = ""
+        if raw_name:
+            try:
+                clean_name = sanitize_name(raw_name)
+                existing_name = self._find_duplicate_name(clean_name)
+            except ValueError:
+                existing_name = None
+
+        if existing_name is not None:
+            warn_text = (
+                f'Tên "{clean_name}" đã được sử dụng trên mạng.'
+                if existing_name == clean_name
+                else f'Tên "{clean_name}" trùng với "{existing_name}" đang dùng.'
+            )
+            self.name_entry.configure(border_color="#EF4444", text_color="#EF4444")
+            self.name_warn_lbl.configure(text=warn_text)
+            return existing_name
+
+        self.name_entry.configure(
+            border_color=self._default_name_border,
+            text_color=self._default_name_text_color,
+        )
+        self.name_warn_lbl.configure(text="")
+        return None
+
+    def _periodic_name_check(self) -> None:
+        """Định kỳ cập nhật cảnh báo nếu có gói HELLO mới tới sau khi người dùng đã gõ."""
+        if self._stop_sniff.is_set():
+            return
+        self._update_name_warning()
+        self._refresh_job = self.root.after(1000, self._periodic_name_check)
+
     def _stop_sniffer(self) -> None:
         """Dừng luồng lắng nghe UDP và đóng socket ngay trước khi vào app chính."""
         self._stop_sniff.set()
+        if getattr(self, "_refresh_job", None) is not None:
+            try:
+                self.root.after_cancel(self._refresh_job)
+            except Exception:
+                pass
+            self._refresh_job = None
         with self._names_lock:
             sock = self._sniff_sock
             self._sniff_sock = None
@@ -225,18 +281,7 @@ class LoginWindow:
             self.name_entry.focus_set()
             return
 
-        existing_name = self._find_duplicate_name(clean_name)
-        if existing_name is not None:
-            detail = (
-                f'Tên "{clean_name}" đã được sử dụng trên mạng LAN.'
-                if existing_name == clean_name
-                else f'Tên "{clean_name}" trùng với "{existing_name}" đang được sử dụng trên mạng LAN.'
-            )
-            messagebox.showwarning(
-                APP_NAME,
-                f"{detail}\nVui lòng chọn tên khác để tránh trùng lặp.",
-                parent=self.root,
-            )
+        if self._update_name_warning() is not None:
             self.name_entry.focus_set()
             return
 

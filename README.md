@@ -36,6 +36,7 @@ python -m pip install -r requirements.txt
 ## 3. Hướng dẫn chạy thử nghiệm
 
 Thêm cờ -B sau python hoặc py để không tạo các thư mục cache.
+Dùng cho mọi lệnh bên dưới.
 
  ```bash
   python -B lanchat.py
@@ -82,3 +83,4 @@ Sau ~3 giây, `Quan` và `Minh` sẽ tự động nhìn thấy nhau ở cột tr
    - Đổi trạng thái `Online` ↔ `Away` để quan sát gói `HELLO <name>|<port>|<status>` gửi tới địa chỉ Subnet Broadcast.
    - Nhắn tin tiếng Việt để xem gói `IDENT` và `MSG <byte_length>\n<utf8_bytes>`.
    - Gửi tệp để quan sát luồng TCP phụ mang header `FILE <sender>|<filename>|<size>` truyền song song trong khi vẫn chat bình thường trên luồng TCP chính.
+cái này
