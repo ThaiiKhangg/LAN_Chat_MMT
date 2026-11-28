@@ -67,7 +67,7 @@ class MainWindow:
         ctk.set_default_color_theme("blue")
 
         self.root = ctk.CTk()
-        self.root.title(f"{APP_NAME} — {state.my_name} ({state.my_ip}:{state.my_port})")
+        self.root.title(f"{APP_NAME}") # — {state.my_name} ({state.my_ip}:{state.my_port})")
         self.root.geometry("1040x680")
         self.root.minsize(840, 560)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -123,7 +123,7 @@ class MainWindow:
         if sys.platform == "win32":
             self.firewall_btn = ctk.CTkButton(
                 right_box,
-                text="🔓 Mở quyền Firewall",
+                text="Mở Firewall",
                 height=34,
                 corner_radius=8,
                 fg_color=("#EFF6FF", "#1E293B"),
@@ -210,7 +210,7 @@ class MainWindow:
         # Mục ghim cố định trên cùng: Terminal / Tài liệu
         self.terminal_pin_btn = ctk.CTkButton(
             self.sidebar,
-            text="💻  Terminal / Tài liệu",
+            text="Terminal",
             height=46,
             corner_radius=12,
             anchor="w",
@@ -270,13 +270,13 @@ class MainWindow:
 
         ctk.CTkLabel(
             term_header,
-            text="💻 Terminal / Tài liệu",
+            text="Terminal",
             font=ctk.CTkFont(family="Segoe UI", size=15, weight="bold"),
         ).pack(side="left", padx=16)
 
         self.term_partner_lbl = ctk.CTkLabel(
             term_header,
-            text="Đối tác hiện tại: Chưa chọn (/chat <tên | số>)",
+            text="Bạn chat: Chưa chọn (/chat <tên | số>)",
             font=ctk.CTkFont(family="Segoe UI", size=12),
             text_color=("#64748B", "#94A3B8"),
         )
@@ -319,7 +319,7 @@ class MainWindow:
 
         term_send_btn = ctk.CTkButton(
             term_input_bar,
-            text="Thực thi",
+            text="Gửi",
             width=96,
             height=36,
             corner_radius=8,
@@ -377,7 +377,7 @@ class MainWindow:
 
         self.leave_chat_btn = ctk.CTkButton(
             chat_header,
-            text="Rời chat",
+            text="Thoát",
             width=86,
             height=32,
             corner_radius=8,
@@ -425,7 +425,7 @@ class MainWindow:
 
         self.chat_entry = ctk.CTkEntry(
             input_bar,
-            placeholder_text="Nhập tin nhắn...",
+            placeholder_text="",    #"Nhập tin nhắn...",
             border_width=0,
             fg_color="transparent",
             font=ctk.CTkFont(family="Segoe UI", size=13),
@@ -500,15 +500,15 @@ class MainWindow:
         active = self.state.get_active_peer()
         if not active:
             self.term_partner_lbl.configure(
-                text="Đối tác hiện tại: Chưa chọn (/chat <tên | số>)"
+                text="Bạn chat: Chưa chọn (/chat <tên | số>)"
             )
             return
         peer = self.state.get_peer(active)
         if peer is None:
-            self.term_partner_lbl.configure(text=f"Đối tác hiện tại: {active} (Offline)")
+            self.term_partner_lbl.configure(text=f"Bạn chat: {active} (Offline)")
         else:
             self.term_partner_lbl.configure(
-                text=f"Đối tác hiện tại: {peer.name} ({peer.ip}:{peer.port})"
+                text=f"Bạn chat: {peer.name} ({peer.ip}:{peer.port})"
             )
 
     def _refresh_peer_list(self) -> None:
@@ -918,7 +918,7 @@ class MainWindow:
         self.terminal_textbox.configure(state="disabled")
 
     def _print_terminal_banner(self) -> None:
-        self._append_terminal_line("=" * 64)
+        self._append_terminal_line("=" * 90)
         self._append_terminal_line(
             f"  {APP_NAME} Terminal  |  User: {self.state.my_name} ({self.state.my_ip}:{self.state.my_port})"
         )
@@ -926,20 +926,20 @@ class MainWindow:
             f"  Downloads: {DOWNLOADS_DIR}"
         )
         self._append_terminal_line("  Gõ /help để xem danh sách lệnh đầy đủ.")
-        self._append_terminal_line("=" * 64)
+        self._append_terminal_line("=" * 90)
 
     def _print_help(self) -> None:
         lines = [
-            "--- HƯỚNG DẪN LỆNH TERMINAL ---",
-            "  /list                   : Liệt kê người dùng đang online có đánh số",
-            "  /chat <tên | số>        : Kết nối TCP & chọn đối tác chat hiện tại",
-            "  <văn bản bất kỳ>        : Gửi tin nhắn tới đối tác đang /chat",
-            "  /send <đường_dẫn_tệp>   : Gửi tệp (TCP phụ 64KB, không chặn chat)",
-            "  /leave                  : Gửi BYE và ngắt phiên chat hiện tại",
-            "  /status <online | away> : Đổi trạng thái & đồng bộ Switch bên trái",
-            "  /help                   : Hiển thị bảng hướng dẫn lệnh",
-            "  /quit                   : Đóng sạch socket và thoát ứng dụng",
-            "--------------------------------",
+            "--- HƯỚNG DẪN ---------------------------------------------------------",
+            "  /list                    : Liệt kê người dùng đang online có đánh số",
+            "  /chat <tên or số>        : Kết nối TCP & chọn đối tác chat hiện tại",
+            "  <văn bản bất kỳ>         : Gửi tin nhắn tới đối tác đang /chat",
+            "  /send <đường_dẫn_tệp>    : Gửi tệp (TCP phụ 64KB, không chặn chat)",
+            "  /leave                   : Gửi BYE và ngắt phiên chat hiện tại",
+            "  /status <online or away> : Đổi trạng thái & đồng bộ Switch bên trái",
+            "  /help                    : Hiển thị bảng hướng dẫn lệnh",
+            "  /quit                    : Đóng tất cả socket và thoát ứng dụng",
+            "-----------------------------------------------------------------------",
         ]
         for ln in lines:
             self._append_terminal_line(ln)
@@ -955,7 +955,7 @@ class MainWindow:
             active = self.state.get_active_peer()
             if not active:
                 self._append_terminal_line(
-                    "[!] Chưa chọn đối tác chat. Hãy gõ /chat <tên | số> hoặc chọn peer ở cột trái."
+                    "[!] Chưa chọn bạn chat. Hãy gõ /chat <tên or số> hoặc chọn peer ở cột trái."
                 )
                 return
             self.tcp_manager.enqueue_send_text(active, raw)
@@ -979,7 +979,7 @@ class MainWindow:
 
         if cmd == "/chat":
             if not arg:
-                self._append_terminal_line("[!] Cú pháp: /chat <name | number>")
+                self._append_terminal_line("[!] Cú pháp: /chat <name or number>")
                 return
             peer = self.state.resolve_peer(arg)
             if peer is None:
@@ -993,7 +993,7 @@ class MainWindow:
             self._update_terminal_partner_label()
             self._refresh_peer_list()
             self._append_terminal_line(
-                f"[*] Đã chọn đối tác chat: {peer.name} ({peer.ip}:{peer.port}). "
+                f"[*] Đã chọn bạn chat: {peer.name} ({peer.ip}:{peer.port}). "
                 "Gõ tin nhắn hoặc /send <path> để gửi tệp."
             )
             return
@@ -1002,7 +1002,7 @@ class MainWindow:
             active = self.state.get_active_peer()
             if not active:
                 self._append_terminal_line(
-                    "[!] Chưa chọn đối tác chat. Hãy gõ /chat <tên | số> trước khi /send."
+                    "[!] Chưa chọn bạn chat. Hãy gõ /chat <tên or số> trước khi /send."
                 )
                 return
             if not arg:
@@ -1027,7 +1027,7 @@ class MainWindow:
         if cmd == "/status":
             target_status = arg.lower()
             if target_status not in (STATUS_ONLINE, STATUS_AWAY):
-                self._append_terminal_line("[!] Cú pháp: /status <online | away>")
+                self._append_terminal_line("[!] Cú pháp: /status <online or away>")
                 return
             self.state.set_my_status(target_status, notify_ui=True)
             return

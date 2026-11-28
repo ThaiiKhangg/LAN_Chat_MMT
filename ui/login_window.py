@@ -63,7 +63,7 @@ class LoginWindow:
         # Ô nhập Tên hiển thị
         name_lbl = ctk.CTkLabel(
             container,
-            text="Tên hiển thị",
+            text="Tên",
             font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
             anchor="w",
         )
@@ -82,7 +82,7 @@ class LoginWindow:
         # Ô nhập Cổng TCP
         port_lbl = ctk.CTkLabel(
             container,
-            text=f"Cổng TCP lắng nghe (tự dò trống {TCP_PORT_START}-{TCP_PORT_END})",
+            text=f"Cổng TCP lắng nghe",
             font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
             anchor="w",
         )

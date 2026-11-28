@@ -19,7 +19,7 @@ def ensure_downloads_dir() -> str:
 ensure_downloads_dir()
 
 # Thông tin ứng dụng
-APP_NAME: str = "LAN Chat"
+APP_NAME: str = "Cá Mồi"
 
 # Cấu hình cổng mạng (Native Socket UDP + TCP)
 UDP_PORT: int = 9999

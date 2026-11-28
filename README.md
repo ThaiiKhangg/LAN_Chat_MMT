@@ -35,10 +35,11 @@ python -m pip install -r requirements.txt
 
 ## 3. Hướng dẫn chạy thử nghiệm
 
-Thêm cờ -B sau python để không tạo các thư mục cache.
+Thêm cờ -B sau python hoặc py để không tạo các thư mục cache.
 
  ```bash
   python -B lanchat.py
+  py -B lanchat.py
   ```
 
 ### A. Chạy nhiều cửa sổ trên cùng 1 máy (Localhost Test)
