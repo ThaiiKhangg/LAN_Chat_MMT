@@ -1,86 +1,92 @@
-# LAN Chat — Ứng dụng Chat & Chia sẻ tệp P2P trên mạng LAN (Python Native Socket)
+# LAN Chat — Cá mồi: Ứng dụng Chat & Chia sẻ tệp P2P trên mạng LAN
 
-Đồ án môn **Mạng Máy Tính**: Ứng dụng nhắn tin và truyền tệp ngang hàng (Peer-to-Peer) trên mạng LAN/Wi-Fi sử dụng trực tiếp **Python Native Socket API (`AF_INET`, `SOCK_DGRAM` + `SOCK_STREAM`)**, đa luồng (`threading`, `Lock`, `queue.Queue`) và giao diện `customtkinter` phong cách Zalo PC tích hợp **Terminal / Tài liệu**.
-
----
-
-## 1. Kiến trúc giao thức & Tính năng chính
-
-- **UDP Presence (`9999/udp`)**:
-  - Định dạng: `HELLO <name>|<tcp_port>|<status>` (`status` thuộc `online` / `away`).
-  - Tự động phân tích card mạng (`ipconfig` trên Windows) để tính **Subnet Broadcast** của toàn bộ card đang hoạt động, bỏ qua APIPA `169.254.x.x`, kèm `255.255.255.255` và `127.255.255.255`.
-  - Chu kỳ phát 3 giây (và phát ngay lập tức khi đổi trạng thái); tự động xóa peer khỏi danh sách nếu mất tín hiệu quá **10 giây** (nhưng giữ nguyên lịch sử chat trong phiên).
-- **TCP Chat & File Framing (`5000-5050/tcp`)**:
-  - `IDENT <name>|<tcp_port>\n`: Định danh khi chủ động mở kết nối chat.
-  - `MSG <byte_length>\n<utf8_bytes>`: Đóng khung theo đúng độ dài byte UTF-8 (hỗ trợ đầy đủ tiếng Việt có dấu, emoji).
-  - `FILE <sender_name>|<filename>|<size_in_bytes>\n<raw_file_bytes>`: Truyền qua **kết nối TCP phụ** với chunk **64 KB**, không chặn luồng chat văn bản. Tự động đánh số tránh trùng tên trong `downloads/`, xóa sạch tệp tải dở nếu kết nối đứt giữa chừng.
-  - `BYE\n`: Đóng phiên trò chuyện lịch sự.
-- **Giao diện GUI + Terminal tích hợp**:
-  - Luồng mạng tuyệt đối không chạm widget GUI; mọi cập nhật đi qua `gui_queue` và vòng rút `after(50, ...)` trên luồng chính.
-  - Mục ghim **💻 Terminal / Tài liệu** hỗ trợ đầy đủ 7 lệnh: `/list`, `/chat`, `/send`, `/leave`, `/status`, `/help`, `/quit` và nhắn tin trực tiếp.
-  - Nút **🔓 Mở quyền Firewall** tự động thêm quy tắc cho đúng `python.exe` (`LAN_Chat_Allow_UDP` và `LAN_Chat_Allow_TCP`) qua UAC mà không tắt Windows Firewall.
+LAN Chat là ứng dụng nhắn tin và truyền tệp ngang hàng (Peer-to-Peer - P2P) hoạt động trong mạng nội bộ (LAN / Wi-Fi) sử dụng socket thuần trong Python, kết nối trực tiếp giữa các máy tính với nhau mà không cần máy chủ trung gian.
 
 ---
 
-## 2. Cài đặt môi trường
+## 1. Kiến trúc & Chức năng chính
 
-Yêu cầu **Python 3.11+**. Di chuyển vào thư mục `LAN_Chat/` và cài thư viện:
-
-```bash
-cd LAN_Chat
-python -m pip install -r requirements.txt
-```
+- **Tìm kiếm bạn bè (UDP Discovery)**: Sử dụng cổng `9999/udp` để tự động phát và lắng nghe gói tin `HELLO`, giúp các máy trong mạng tự nhận diện nhau mà không cần cấu hình IP thủ công.
+- **Nhắn tin văn bản (TCP Chat)**: Sử dụng cổng TCP (trong dải `5000 - 5050`), hỗ trợ đầy đủ tiếng Việt có dấu và biểu tượng cảm xúc.
+- **Truyền tệp tin (File Transfer)**: Tệp được gửi qua một luồng kết nối TCP phụ riêng biệt (chia nhỏ thành từng khối 64 KB), giúp việc gửi/nhận tệp không làm gián đoạn hay nghẽn luồng nhắn tin văn bản.
+- **Giao diện & Tiện ích**: Cửa sổ đồ họa hỗ trợ đổi trạng thái (Online / Away), kiểm tra tránh trùng tên, tích hợp khung nhập lệnh (Terminal) và nút xin cấp quyền Firewall tiện lợi.
 
 ---
 
-## 3. Hướng dẫn chạy thử nghiệm
+## 2. Cài đặt thư viện
 
-Thêm cờ -B sau python hoặc py để không tạo các thư mục cache.
-Dùng cho mọi lệnh bên dưới.
+Dự án sử dụng **Python 3.11+**. Toàn bộ phần xử lý mạng đều dùng các thư viện chuẩn tích hợp sẵn trong Python (`socket`, `threading`, `queue`, `ipaddress`, `subprocess`...), bạn chỉ cần cài đặt thêm thư viện giao diện:
 
- ```bash
+- **Cài đặt CustomTkinter** (thư viện giao diện đồ họa):
+  ```bash
+  pip install customtkinter
+  ```
+  *Tác dụng: Cung cấp các thành phần giao diện hiện đại (nút bấm, khung cuộn, thanh tiến trình, chế độ Sáng/Tối) thay thế cho Tkinter cổ điển.*
+
+> **Lưu ý riêng cho Linux (Ubuntu/Debian)**: Nếu hệ thống chưa có sẵn thư viện Tkinter cơ bản, chạy thêm lệnh:
+> ```bash
+> sudo apt install python3-tk
+> ```
+
+---
+
+## 3. Hướng dẫn chạy ứng dụng
+
+### Ý nghĩa của cờ `-B`
+- Khi chạy Python thông thường (`python lanchat.py`), hệ thống sẽ tự động sinh ra các thư mục cache `__pycache__/`.
+- Thêm cờ `-B` (`python -B lanchat.py`) để yêu cầu Python **không tạo thư mục cache `__pycache__/`**, giúp thư mục dự án luôn sạch sẽ. Bạn có thể chọn chạy có cờ `-B` hoặc không tùy ý.
+
+---
+
+### Lệnh chạy theo từng hệ điều hành
+
+#### Trên Windows:
+- **Chạy không tạo cache (gợi ý)**:
+  ```bash
   python -B lanchat.py
+  # hoặc dùng lệnh rút gọn py nếu máy cài Python Launcher:
   py -B lanchat.py
   ```
-
-### A. Chạy nhiều cửa sổ trên cùng 1 máy (Localhost Test)
-
-Mở 2 hoặc nhiều cửa sổ Terminal khác nhau trong thư mục `LAN_Chat/`:
-
-- **Cách 1 — Qua giao diện Login** (tự động tìm cổng TCP trống 5000, 5001...):
+- **Chạy thông thường (tạo cache)**:
   ```bash
   python lanchat.py
+  # hoặc:
+  py lanchat.py
   ```
-- **Cách 2 — Truyền tham số CLI trực tiếp** (bỏ qua cửa sổ Login):
-  - Cửa sổ 1:
-    ```bash
-    python lanchat.py --name Quan --port 5000
-    ```
-  - Cửa sổ 2:
-    ```bash
-    python lanchat.py --name Minh --port 5001
-    ```
 
-Sau ~3 giây, `Quan` và `Minh` sẽ tự động nhìn thấy nhau ở cột trái và trong lệnh `/list`.
-
-### B. Chạy trên 2+ máy tính chung mạng Wi-Fi / LAN
-
-1. Trên mỗi máy, chạy `python lanchat.py` (nhập tên khác nhau, giữ nguyên cổng TCP gợi ý).
-2. Trên Windows, bấm nút **`🔓 Mở quyền Firewall`** ở thanh trên cùng và bấm **Yes** tại hộp thoại UAC (chỉ cần làm 1 lần cho trình thông dịch Python đó).
-3. Đảm bảo các máy kết nối cùng mạng Wi-Fi (nếu dùng Wi-Fi công cộng/quán cà phê có bật *AP Isolation / Client Isolation* chặn gói broadcast giữa các máy, hãy thử dùng Hotspot điện thoại hoặc Router LAN nội bộ).
-4. Không cần nhập thủ công IP hay `--broadcast`: phần mềm tự động dò Subnet Broadcast của Wi-Fi.
+#### Trên macOS / Linux:
+*(Hệ điều hành macOS và Linux thường dùng lệnh `python3`)*
+- **Chạy không tạo cache (gợi ý)**:
+  ```bash
+  python3 -B lanchat.py
+  ```
+- **Chạy thông thường (tạo cache)**:
+  ```bash
+  python3 lanchat.py
+  ```
 
 ---
 
-## 4. Hướng dẫn bắt gói tin bằng Wireshark
+### Các cách chạy thử nghiệm
 
-1. Mở **Wireshark**, chọn card mạng **Wi-Fi** (hoặc **Adapter for loopback traffic capture** nếu test trên 1 máy).
-2. Nhập bộ lọc hiển thị (Display Filter):
-   ```text
-   udp.port == 9999 || tcp.portrange 5000-5050
-   ```
-3. Thực hiện:
-   - Đổi trạng thái `Online` ↔ `Away` để quan sát gói `HELLO <name>|<port>|<status>` gửi tới địa chỉ Subnet Broadcast.
-   - Nhắn tin tiếng Việt để xem gói `IDENT` và `MSG <byte_length>\n<utf8_bytes>`.
-   - Gửi tệp để quan sát luồng TCP phụ mang header `FILE <sender>|<filename>|<size>` truyền song song trong khi vẫn chat bình thường trên luồng TCP chính.
-cái này
+#### Cách 1 — Mở qua giao diện đăng nhập (mặc định)
+Chạy lệnh khởi động, ứng dụng sẽ mở hộp thoại để bạn nhập tên hiển thị và tự động dò tìm cổng TCP còn trống:
+- Windows: `python -B lanchat.py`
+- macOS / Linux: `python3 -B lanchat.py`
+
+#### Cách 2 — Chạy nhanh qua dòng lệnh (CLI arguments)
+Bạn có thể truyền trực tiếp tên và cổng để vào thẳng giao diện chat mà không cần qua bước đăng nhập (rất tiện khi cần mở nhanh nhiều cửa sổ để test trên cùng một máy):
+
+- **Cửa sổ 1**:
+  - Windows: `python -B lanchat.py --name Khang --port 5000`
+  - macOS/Linux: `python3 -B lanchat.py --name Nghia --port 5000`
+- **Cửa sổ 2**:
+  - Windows: `python -B lanchat.py --name Kiet --port 5001`
+  - macOS/Linux: `python3 -B lanchat.py --name Camoi --port 5001`
+
+---
+
+### Khi chạy trên 2 máy khác nhau qua mạng LAN / Wi-Fi
+1. Đảm bảo cả hai máy cùng kết nối chung một mạng Wi-Fi hoặc mạng LAN nội bộ.
+2. Trên mỗi máy, khởi động ứng dụng và nhập tên khác nhau.
+3. Trên Windows, nếu có hộp thoại tường lửa xuất hiện (hoặc bấm nút **Mở Firewall** trên thanh công cụ), hãy chọn **Allow / Yes** để hệ điều hành cho phép nhận gói tin mạng.
