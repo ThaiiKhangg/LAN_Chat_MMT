@@ -1,4 +1,4 @@
-"""Các tiện ích mạng: dò cổng TCP trống, lấy IP LAN, tính Subnet Broadcast và mở Windows Firewall."""
+# cac tien ich mang: tim port trong, tim ip lan, tinh subnet broadcast va xin quyen firewall
 
 from __future__ import annotations
 
@@ -18,11 +18,12 @@ from config import (
     UDP_PORT,
 )
 
+# regex bat dia chi ipv4 dang x.x.x.x voi x tu 1 den 3 chu so
 _IPV4_PATTERN = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
 
 
 def _is_valid_ipv4(ip_str: str) -> bool:
-    """Kiểm tra chuỗi có phải địa chỉ IPv4 hợp lệ hay không."""
+    # kiem tra chuoi co dung la dia chi ipv4 chuan k
     try:
         ipaddress.IPv4Address(ip_str)
         return True
@@ -31,9 +32,9 @@ def _is_valid_ipv4(ip_str: str) -> bool:
 
 
 def _is_valid_netmask(mask_str: str) -> bool:
-    """Kiểm tra chuỗi có phải subnet mask IPv4 hợp lệ (dạng 255.255.x.x) hay không."""
+    # kiem tra chuoi co phai subnet mask hop le k (dang 255.255.x.x)
     try:
-        # IPv4Network chấp nhận netmask liên tiếp dạng 255.255.255.0
+        # IPv4Network chap nhan netmask lien tiep nhu 255.255.255.0
         net = ipaddress.IPv4Network(f"0.0.0.0/{mask_str}", strict=False)
         return int(net.netmask) > 0
     except ValueError:
@@ -41,7 +42,7 @@ def _is_valid_netmask(mask_str: str) -> bool:
 
 
 def _run_silent_command(cmd: list[str]) -> str:
-    """Chạy lệnh hệ thống không hiện cửa sổ console phụ và trả về stdout UTF-8."""
+    # chay lenh he thong ngam bang subprocess, k bat cua so cmd den ngom len lam giat minh
     creation_flags = 0
     if sys.platform == "win32":
         creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -61,10 +62,8 @@ def _run_silent_command(cmd: list[str]) -> str:
 
 
 def _parse_windows_ipconfig() -> list[tuple[str, str, bool, bool]]:
-    """Phân tích đầu ra lệnh `ipconfig` trên Windows.
-
-    Trả về danh sách (ipv4, subnet_mask, has_gateway, is_wifi).
-    """
+    # doc va phan tich ket qua lenh ipconfig tren windows
+    # tra ve danh sach cac tuple gom: (ipv4, subnet_mask, co_gateway_k, co_phai_wifi_k)
     output = _run_silent_command(["ipconfig"])
     if not output:
         return []
@@ -76,6 +75,7 @@ def _parse_windows_ipconfig() -> list[tuple[str, str, bool, bool]]:
     has_gateway = False
 
     def flush_block() -> None:
+        # luu thong tin cua card mang vua doc xong vao danh sach ket qua
         nonlocal pending_ip, pending_mask, has_gateway
         if pending_ip and pending_mask:
             is_wifi = (
@@ -91,7 +91,7 @@ def _parse_windows_ipconfig() -> list[tuple[str, str, bool, bool]]:
         if not raw_line.strip():
             continue
 
-        # Dòng tiêu đề adapter bắt đầu ở cột 0 và kết thúc bằng ':'
+        # ten card mang bat dau o dau dong va ket thuc bang dau hai cham :
         if not raw_line[0].isspace() and raw_line.rstrip().endswith(":"):
             flush_block()
             current_adapter = raw_line.strip().rstrip(":")
@@ -124,7 +124,7 @@ def _parse_windows_ipconfig() -> list[tuple[str, str, bool, bool]]:
         elif is_ip_key:
             pending_ip = addr_candidate
         else:
-            # Fallback cho Windows đa ngôn ngữ: ghép cặp IP + Subnet Mask theo thứ tự
+            # de phong may windows tieng viet or ngon ngu khac thi ghep cap theo thu tu xuat hien
             if pending_ip is None:
                 pending_ip = addr_candidate
             elif pending_mask is None and _is_valid_netmask(addr_candidate):
@@ -137,15 +137,17 @@ def _parse_windows_ipconfig() -> list[tuple[str, str, bool, bool]]:
 
 
 def _parse_unix_interfaces() -> list[tuple[str, str, bool, bool]]:
-    """Fallback phân tích địa chỉ IPv4 + prefix/netmask trên Linux/macOS."""
+    # ham du phong cho may linux or macos dung lenh ip or ifconfig
     results: list[tuple[str, str, bool, bool]] = []
 
+    # thu lenh 'ip -4 -o addr show' truoc
     ip_out = _run_silent_command(["ip", "-4", "-o", "addr", "show"])
     if ip_out:
         for line in ip_out.splitlines():
             m = re.search(r"\binet\s+(\d+\.\d+\.\d+\.\d+)/(\d+)", line)
             if m:
                 ip_str, prefix_str = m.group(1), m.group(2)
+                # bo qua loopback va apipa
                 if not ip_str.startswith("127.") and not ip_str.startswith("169.254."):
                     try:
                         iface = ipaddress.IPv4Interface(f"{ip_str}/{prefix_str}")
@@ -156,6 +158,7 @@ def _parse_unix_interfaces() -> list[tuple[str, str, bool, bool]]:
         if results:
             return results
 
+    # neu k co lenh ip thi fallback sang ifconfig
     ifconfig_out = _run_silent_command(["ifconfig"])
     if ifconfig_out:
         for line in ifconfig_out.splitlines():
@@ -169,6 +172,7 @@ def _parse_unix_interfaces() -> list[tuple[str, str, bool, bool]]:
                     results.append((ip_str, mask_str, True, False))
                 continue
 
+            # format tren macos netmask thuong viet o he hex 0xffffff00
             m_mac = re.search(
                 r"inet\s+(\d+\.\d+\.\d+\.\d+)\s+netmask\s+0x([0-9a-fA-F]+)",
                 line,
@@ -189,16 +193,18 @@ def _parse_unix_interfaces() -> list[tuple[str, str, bool, bool]]:
 def find_free_tcp_port(
     start_port: int = TCP_PORT_START, max_port: int = TCP_PORT_END
 ) -> int:
-    """Tự động tìm một cổng TCP còn trống trong khoảng [start_port, max_port]."""
+    # quet lan luot tu port 5000 den 5050, thu bind thu vao port do
+    # neu bind thanh cong nghia la port chua ai dung -> dong lai va lay luon port do
     for port in range(int(start_port), int(max_port) + 1):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
-            # Không bật SO_REUSEADDR khi dò cổng trên Windows để tránh chiếm nhầm cổng đang nghe
+            # tren windows k bat SO_REUSEADDR luc do port vi co the chiem nham port dang lang nghe
             if os.name != "nt":
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind(("0.0.0.0", port))
             return port
         except OSError:
+            # port da bi app khac chiem thi thu port tiep theo
             continue
         finally:
             sock.close()
@@ -209,20 +215,21 @@ def find_free_tcp_port(
 
 
 def get_local_ip() -> str:
-    """Lấy địa chỉ IPv4 LAN/Wi-Fi thật ưu tiên của máy hiện tại."""
+    # lay ip lan that cua may
     interfaces = (
         _parse_windows_ipconfig()
         if sys.platform == "win32"
         else _parse_unix_interfaces()
     )
 
+    # loc bo may ip loopback 127.x va ip tu gan apipa 169.254.x
     valid_ifaces = [
         item
         for item in interfaces
         if not item[0].startswith("127.") and not item[0].startswith("169.254.")
     ]
 
-    # Ưu tiên: (1) Wi-Fi có Default Gateway, (2) Card mạng có Gateway, (3) Card IPv4 thật bất kỳ
+    # thu tu uu tien: (1) wifi co gateway, (2) card mang co gateway, (3) bat ky card nao co ipv4 hop le
     for ip_str, _mask, has_gw, is_wifi in valid_ifaces:
         if has_gw and is_wifi:
             return ip_str
@@ -232,7 +239,8 @@ def get_local_ip() -> str:
     if valid_ifaces:
         return valid_ifaces[0][0]
 
-    # Fallback bằng socket UDP connect (không gửi gói tin thật)
+    # meo du phong: tao socket udp ket noi ao toi 8.8.8.8 de hoi he dieu hanh xem card nao di ra ngoai
+    # socket udp connect k he gui bat ky goi tin nao ra ngoai ca
     probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         probe.connect(("8.8.8.8", 80))
@@ -255,10 +263,8 @@ def get_local_ip() -> str:
 
 
 def get_broadcast_addresses() -> list[str]:
-    """Tự động tính tất cả địa chỉ Subnet Broadcast IPv4 đang hoạt động.
-
-    Loại bỏ dải APIPA 169.254.x.x, đồng thời luôn kèm 255.255.255.255 và 127.255.255.255.
-    """
+    # tinh toan dia chi subnet broadcast cua tat ca cac card mang dang bat
+    # vi du ip 192.168.1.5 netmask 255.255.255.0 thi broadcast la 192.168.1.255
     interfaces = (
         _parse_windows_ipconfig()
         if sys.platform == "win32"
@@ -277,20 +283,21 @@ def get_broadcast_addresses() -> list[str]:
         if ip_str.startswith("169.254.") or ip_str.startswith("127."):
             continue
         try:
+            # dung thu vien ipaddress de tinh chinh xac dia chi broadcast
             iface = ipaddress.IPv4Interface(f"{ip_str}/{mask_str}")
             bcast = str(iface.network.broadcast_address)
             add_unique(bcast)
         except ValueError:
             continue
 
-    # Bổ sung Limited Broadcast và Loopback Broadcast để chạy nhiều cửa sổ trên cùng 1 máy
+    # them ca limited broadcast va loopback de neu chay 2 cua so tren 1 may van bat dc goi hello
     add_unique("255.255.255.255")
     add_unique("127.255.255.255")
     return addresses
 
 
 def allow_windows_firewall() -> tuple[bool, str]:
-    """Thêm 2 quy tắc Windows Firewall an toàn cho đúng python.exe đang chạy (KHÔNG tắt Firewall)."""
+    # them 2 rule vao windows firewall cho dung file python.exe dang chay chu k tat firewall toan bo
     if sys.platform != "win32":
         return True, "Chức năng mở quyền Windows Firewall chỉ áp dụng trên Windows."
 
@@ -298,6 +305,7 @@ def allow_windows_firewall() -> tuple[bool, str]:
     quoted_exe = '"' + exe_path + '"'
     tcp_range = f"{TCP_PORT_START}-{TCP_PORT_END}"
 
+    # lenh netsh xoa rule cu va them rule moi cho ca chieu vao (in) va chieu ra (out)
     commands = [
         f'netsh advfirewall firewall delete rule name="{FIREWALL_RULE_UDP}"',
         f'netsh advfirewall firewall delete rule name="{FIREWALL_RULE_TCP}"',
@@ -323,14 +331,14 @@ def allow_windows_firewall() -> tuple[bool, str]:
         ),
     ]
 
-    # Nếu tiến trình đã có quyền Admin, thực thi trực tiếp; ngược lại bật hộp thoại UAC 1 lần
+    # kiem tra xem process hien tai da co quyen administrator chua
     try:
         is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:
         is_admin = False
 
     if is_admin:
-        # Xóa trước (không coi lỗi nếu rule chưa tồn tại), sau đó thêm 4 rule in/out
+        # co quyen admin roi thi chay luon k can hoi uac
         for idx, cmd_str in enumerate(commands):
             proc = subprocess.run(
                 cmd_str,
@@ -349,6 +357,7 @@ def allow_windows_firewall() -> tuple[bool, str]:
             f"Đã mở quyền Firewall ({FIREWALL_RULE_UDP}, {FIREWALL_RULE_TCP}) cho {exe_path}.",
         )
 
+    # neu chua co quyen admin thi dung ShellExecuteW goi lenh runas de bat hop thoai UAC len
     cmd_chain = " & ".join(commands)
     cmd_args = "/c " + cmd_chain
     try:
@@ -358,6 +367,7 @@ def allow_windows_firewall() -> tuple[bool, str]:
     except Exception as exc:
         return False, f"Không thể gọi UAC để mở Firewall: {exc}"
 
+    # ret > 32 nghia la goi uac thanh cong
     if int(ret) > 32:
         return (
             True,

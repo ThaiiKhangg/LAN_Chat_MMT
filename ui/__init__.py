@@ -1,1 +1,1 @@
-"""Gói ui chứa cửa sổ đăng nhập và giao diện chính LAN Chat phong cách Zalo PC."""
+# module chua cac cua so giao dien: login va man hinh chat chinh

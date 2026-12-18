@@ -1,1 +1,1 @@
-"""Gói network chứa các lớp xử lý socket UDP Discovery, TCP Chat và File Transfer."""
+# module chua may class xu ly mang: udp discovery, tcp chat, file transfer va tien ich mang
